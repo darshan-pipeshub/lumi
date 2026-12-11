@@ -11,8 +11,7 @@ import re
 from qdrant_client import QdrantClient, models
 
 from lumi.config import Settings
-
-VECTOR_SIZE = 768  # bge-base-en-v1.5
+from lumi.embeddings import dimension
 
 
 def _match(key: str, values: list[str]) -> models.Filter:
@@ -20,14 +19,15 @@ def _match(key: str, values: list[str]) -> models.Filter:
 
 
 class Store:
-    def __init__(self, qdrant: QdrantClient, alias: str) -> None:
+    def __init__(self, qdrant: QdrantClient, alias: str, dimension: int) -> None:
         self.qdrant = qdrant
         self.alias = alias
+        self.dimension = dimension  # vector size of new collections, from the configured embedding model
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Store:
         return cls(QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key or None, timeout=2),
-                   settings.collection_alias)
+                   settings.collection_alias, dimension(settings.embedding_model))
 
     def live(self) -> str | None:
         """The collection the alias points at, or None."""
@@ -48,7 +48,7 @@ class Store:
         return f"{self.alias}_v{max(versions, default=0) + 1}"
 
     def create(self, name: str) -> None:
-        self.qdrant.create_collection(name, vectors_config=models.VectorParams(size=VECTOR_SIZE,
+        self.qdrant.create_collection(name, vectors_config=models.VectorParams(size=self.dimension,
                                                                                distance=models.Distance.COSINE))
         for field in ("source", "doc_id"):
             self.qdrant.create_payload_index(name, field, models.PayloadSchemaType.KEYWORD)
