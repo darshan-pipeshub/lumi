@@ -14,6 +14,22 @@ MAX_INPUTS = 64  # Tessellate takes at most 64 texts per request
 RETRIES = 5  # on 429 and 5xx; waits 1, 2, 4, 8 s (or Retry-After)
 log = logging.getLogger("lumi.embeddings")
 
+# Vector size of every supported EMBEDDING_MODEL. A Qdrant collection's size is fixed when it is created, so the Store
+# takes it from here. To change model, add it here and run `python -m lumi.migrate` (ADR-014).
+MODELS = {
+    "bge-base-en-v1.5": 768,
+    "bge-large-en-v1.5": 1024,
+    "bge-m3": 1024,
+}
+
+
+def dimension(model: str) -> int:
+    try:
+        return MODELS[model]
+    except KeyError:
+        raise ValueError(f"Unknown EMBEDDING_MODEL {model!r}: add its vector size to MODELS in lumi/embeddings.py "
+                         f"(known: {', '.join(MODELS)})") from None
+
 
 class Embedder(Protocol):
     model: str
